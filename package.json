@@ -1,0 +1,58 @@
+{
+    "name": "openscad-language-core",
+    "version": "0.1.0",
+    "description": "Shared OpenSCAD language analysis, symbol resolution, and documentation infrastructure.",
+    "author": "Lance Boudreaux",
+    "license": "MIT",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "import": "./dist/index.js"
+        }
+    },
+    "files": [
+        "dist"
+    ],
+    "scripts": {
+        "build": "tsc",
+        "lint": "eslint .",
+        "lint:fix": "eslint . --fix",
+        "test": "vitest run",
+        "test:watch": "vitest",
+        "format": "prettier --write .",
+        "clean": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\""
+    },
+    "keywords": [
+        "openscad",
+        "parser",
+        "language",
+        "ast"
+    ],
+    "devEngines": {
+        "packageManager": {
+            "name": "pnpm",
+            "version": "12.30.1",
+            "onFail": "download"
+        }
+    },
+    "packageManager": "pnpm@12.30.1",
+    "type": "module",
+    "dependencies": {
+        "openscad-parser": "^0.6.3"
+    },
+    "devDependencies": {
+        "@eslint/js": "^10.0.1",
+        "@types/node": "^26.6.12",
+        "eslint": "^10.17.0",
+        "eslint-config-prettier": "^10.2.0",
+        "eslint-plugin-prettier": "^5.5.7",
+        "eslint-plugin-simple-import-sort": "^14.0.0",
+        "eslint-plugin-unicorn": "^81.0.2",
+        "prettier": "^3.10.3",
+        "typescript": "^6.0.3",
+        "typescript-eslint": "^8.76.0",
+        "vitest": "^5.1.2"
+    }
+}
