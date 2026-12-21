@@ -22,6 +22,7 @@ import {
 } from 'openscad-parser';
 
 import type { SymbolResolution } from './symbol-resolution.js';
+import type { SymbolScope } from './symbol-scope.js';
 
 export type SymbolKind = 'module' | 'function' | 'variable' | 'parameter';
 export interface SymbolSite {
@@ -32,14 +33,20 @@ export interface SymbolSite {
     owner?: SymbolSite;
     isLabel?: boolean;
     declarationNode?: ModuleDeclarationStmt | FunctionDeclarationStmt;
+    assignmentNode?: AssignmentNode;
 }
 interface Scope {
     parent?: Scope;
     initializer?: string;
+    container?: SymbolScope;
     definitions: Map<string, SymbolSite[]>;
 }
 function scope(parent?: Scope): Scope {
-    return { parent, definitions: new Map() };
+    return {
+        parent,
+        container: parent?.container,
+        definitions: new Map(),
+    };
 }
 function key(kind: SymbolKind, name: string) {
     return (kind === 'module' ? 'module:' : 'value:') + name;
@@ -114,6 +121,7 @@ export class SymbolIndex {
                     name: argument.name,
                     scope: current,
                     token: argument.tokens.name,
+                    assignmentNode: argument,
                 });
             }
             if (node instanceof LcForCExpr) {
@@ -165,7 +173,17 @@ export class SymbolIndex {
                 declarationNode: node,
             };
             this.declare(owner);
+
             current = scope(current);
+
+            current.container = {
+                kind:
+                    node instanceof ModuleDeclarationStmt
+                        ? 'module'
+                        : 'function',
+                name: node.name,
+                parent: current.container,
+            };
         } else if (node instanceof ModuleInstantiationStmt) {
             if (node.name === 'assign') {
                 current = scope(current);
@@ -208,6 +226,7 @@ export class SymbolIndex {
                 name: node.name,
                 scope: current,
                 token: node.tokens.name,
+                assignmentNode: node,
             };
             if (node.role === AssignmentNodeRole.ARGUMENT_DECLARATION) {
                 this.declare({ ...site, kind: 'parameter', owner });
@@ -238,6 +257,14 @@ export class SymbolIndex {
             node instanceof AnonymousFunctionExpr
         ) {
             current = scope(current);
+
+            if (node instanceof AnonymousFunctionExpr) {
+                current.container = {
+                    kind: 'function',
+                    parent: current.container,
+                };
+            }
+
             owner = undefined;
         }
         const isLocalArguments =
@@ -328,6 +355,15 @@ export class SymbolIndex {
         return site.isLabel
             ? this.resolveArgument(site)
             : this.resolveCandidates(findCandidates(site));
+    }
+
+    /** Retrieves the enclosing scope of a symbol declaration. */
+    getScope(site: SymbolSite): SymbolScope {
+        return (
+            site.scope.container ?? {
+                kind: site.scope.parent ? 'local' : 'global',
+            }
+        );
     }
 
     /** Determines whether a symbol lacks a unique declaration. */

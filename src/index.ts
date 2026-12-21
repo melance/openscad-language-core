@@ -6,6 +6,7 @@ export type { ParseResult } from './parser/parse-result.js';
 export { parseSource } from './parser/parse-source.js';
 export { toSourcePosition, toSourceRange } from './parser/source-converter.js';
 export { tokenAt } from './parser/token-at.js';
+export { getAssignment } from './symbols/get-assignment.js';
 export { getSignature } from './symbols/get-signature.js';
 export { siteAt } from './symbols/site-at.js';
 export {
@@ -16,6 +17,7 @@ export {
     type SymbolSite,
 } from './symbols/symbol-index.js';
 export type { SymbolResolution } from './symbols/symbol-resolution.js';
+export type { SymbolScope } from './symbols/symbol-scope.js';
 export type { SymbolSignature } from './symbols/symbol-signature.js';
 export type { SourcePosition } from './types/source-position.js';
 export type { SourceRange } from './types/source-range.js';

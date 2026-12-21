@@ -174,4 +174,154 @@ describe('getHoverInfo', () => {
         expect(hover.kind).toBe('module');
         expect(hover.signature?.text).toBe('module Wall()');
     });
+
+    describe('Declaration scope', () => {
+        it('identifies global variables', () => {
+            const source = 'width = 10; result = width;';
+            const hover = hoverAt(source, source.lastIndexOf('width'));
+
+            expect(hover.scope).toEqual({
+                kind: 'global',
+            });
+        });
+
+        it('identifies module variables', () => {
+            const source = `
+            module Wall() {
+                width = 10;
+                cube(width);
+            }
+        `;
+
+            const hover = hoverAt(source, source.lastIndexOf('width'));
+
+            expect(hover.scope).toEqual({
+                kind: 'module',
+                name: 'Wall',
+            });
+        });
+
+        it('identifies function parameters', () => {
+            const source = 'function twice(x) = x * 2;';
+
+            const hover = hoverAt(source, source.lastIndexOf('x'));
+
+            expect(hover.scope).toEqual({
+                kind: 'function',
+                name: 'twice',
+            });
+        });
+
+        it('preserves the complete nested module hierarchy', () => {
+            const source = `
+            module Wall() {
+                module Brick() {
+                    depth = 5;
+                    cube(depth);
+                }
+            }
+        `;
+
+            const hover = hoverAt(source, source.lastIndexOf('depth'));
+
+            expect(hover.scope).toEqual({
+                kind: 'module',
+                name: 'Brick',
+                parent: {
+                    kind: 'module',
+                    name: 'Wall',
+                },
+            });
+        });
+
+        it('uses the declaring scope instead of the referencing scope', () => {
+            const source = `
+            module Wall() {
+                width = 10;
+
+                module Brick() {
+                    cube(width);
+                }
+            }
+        `;
+
+            const hover = hoverAt(source, source.lastIndexOf('width'));
+
+            expect(hover.scope).toEqual({
+                kind: 'module',
+                name: 'Wall',
+            });
+        });
+
+        it('preserves function scope within let expressions', () => {
+            const source = 'function twice(x) = let(y = x * 2) y;';
+
+            const hover = hoverAt(source, source.lastIndexOf('y'));
+
+            expect(hover.scope).toEqual({
+                kind: 'function',
+                name: 'twice',
+            });
+        });
+
+        it('identifies anonymous function scope', () => {
+            const source = 'f = function(x) x;';
+
+            const hover = hoverAt(source, source.lastIndexOf('x'));
+
+            expect(hover.scope).toEqual({
+                kind: 'function',
+            });
+        });
+
+        it('identifies standalone local bindings', () => {
+            const source = 'result = let(x = 1) x;';
+
+            const hover = hoverAt(source, source.lastIndexOf('x'));
+
+            expect(hover.scope).toEqual({
+                kind: 'local',
+            });
+        });
+
+        it('identifies the declaring scope of named arguments', () => {
+            const source = `
+            module Wall(width) {}
+
+            Wall(width = 10);
+        `;
+
+            const hover = hoverAt(source, source.lastIndexOf('width'));
+
+            expect(hover.scope).toEqual({
+                kind: 'module',
+                name: 'Wall',
+            });
+        });
+    });
+
+    describe('Assignment expressions', () => {
+        it('retrieves the assignment for a variable reference', () => {
+            const source = 'width = 10; cube(width);';
+            const hover = hoverAt(source, source.lastIndexOf('width'));
+
+            expect(hover.assignment).toBe('width = 10;');
+        });
+
+        it('retrieves the declared default for a named argument', () => {
+            const source = 'module Wall(width = 10) {} Wall(width = 20);';
+            const hover = hoverAt(source, source.lastIndexOf('width'));
+
+            expect(hover.assignment).toBe('width = 10');
+            expect(hover.signature?.text).toBe('module Wall(width = 10)');
+        });
+
+        it('retains the signature for parameters without defaults', () => {
+            const source = 'module Wall(width) {} Wall(width = 20);';
+            const hover = hoverAt(source, source.lastIndexOf('width'));
+
+            expect(hover.assignment).toBeUndefined();
+            expect(hover.signature?.text).toBe('module Wall(width)');
+        });
+    });
 });

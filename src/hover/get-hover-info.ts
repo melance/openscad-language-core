@@ -2,6 +2,7 @@ import { formatDocumentation } from '../documentation/format-documentation.js';
 import { getLeadingComments } from '../documentation/get-leading-comments.js';
 import type { ParseResult } from '../parser/parse-result.js';
 import { toSourceRange } from '../parser/source-converter.js';
+import { getAssignment } from '../symbols/get-assignment.js';
 import { getSignature } from '../symbols/get-signature.js';
 import { siteAt } from '../symbols/site-at.js';
 import { symbols } from '../symbols/symbol-index.js';
@@ -40,10 +41,12 @@ export function getHoverInfo(
     return {
         name: declaration.name,
         kind: declaration.kind,
+        scope: index.getScope(declaration),
         range: toSourceRange(site.token.span),
         filename: file.path,
         declarationRange: toSourceRange(declaration.token.span),
         signature,
+        assignment: getAssignment(declaration),
         documentation,
     };
 }

@@ -1,4 +1,5 @@
 import type { SymbolKind } from '../symbols/symbol-index.js';
+import type { SymbolScope } from '../symbols/symbol-scope.js';
 import type { SymbolSignature } from '../symbols/symbol-signature.js';
 import type { SourceRange } from '../types/source-range.js';
 
@@ -9,6 +10,9 @@ export interface HoverInfo {
 
     /** Kind of the resolved declaration. */
     readonly kind: SymbolKind;
+
+    /** Enclosing scope of the resolved declaration. */
+    readonly scope: SymbolScope;
 
     /** Range of the identifier being hovered. */
     readonly range: SourceRange;
@@ -24,4 +28,7 @@ export interface HoverInfo {
 
     /** Formatted Markdown documentation, when available. */
     readonly documentation?: string;
+
+    /** Original variable assignment or parameter default expression. */
+    readonly assignment?: string;
 }
