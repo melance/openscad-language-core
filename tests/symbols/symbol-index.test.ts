@@ -1366,4 +1366,64 @@ describe('SymbolIndex', () => {
             expect(index.isAmbiguous(reference)).toBe(true);
         });
     });
+
+    describe('Token lookup', () => {
+        it('returns the declaration associated with a token', () => {
+            const index = createIndex('module Wall() {}');
+
+            const [declaration] = index.declarations;
+
+            assert.isDefined(declaration);
+
+            expect(index.siteForToken(declaration.token)).toBe(declaration);
+        });
+
+        it('returns the reference associated with a token', () => {
+            const index = createIndex(`
+            module Wall() {}
+            Wall();
+        `);
+
+            const [reference] = index.sites('module', 'Wall');
+
+            assert.isDefined(reference);
+
+            expect(index.siteForToken(reference.token)).toBe(reference);
+        });
+
+        it('returns the named argument associated with a token', () => {
+            const index = createIndex('Wall(width = 10);');
+
+            const [label] = index.labels;
+
+            assert.isDefined(label);
+
+            expect(index.siteForToken(label.token)).toBe(label);
+        });
+
+        it('returns undefined for tokens from another AST', () => {
+            const first = createIndex('module Wall() {}');
+            const second = createIndex('module Wall() {}');
+
+            const [declaration] = first.declarations;
+
+            assert.isDefined(declaration);
+
+            expect(second.siteForToken(declaration.token)).toBeUndefined();
+        });
+
+        it('returns the same symbol instance on repeated lookups', () => {
+            const index = createIndex('module Wall() {}');
+
+            const [declaration] = index.declarations;
+
+            assert.isDefined(declaration);
+
+            const first = index.siteForToken(declaration.token);
+            const second = index.siteForToken(declaration.token);
+
+            expect(first).toBe(declaration);
+            expect(second).toBe(first);
+        });
+    });
 });

@@ -21,6 +21,8 @@ import {
     UseStmt,
 } from 'openscad-parser';
 
+import type { SymbolResolution } from './symbol-resolution.js';
+
 export type SymbolKind = 'module' | 'function' | 'variable' | 'parameter';
 export interface SymbolSite {
     kind: SymbolKind;
@@ -28,6 +30,7 @@ export interface SymbolSite {
     token: Token;
     scope: Scope;
     owner?: SymbolSite;
+    isLabel?: boolean;
 }
 interface Scope {
     parent?: Scope;
@@ -69,6 +72,8 @@ export function resolveSite(site: SymbolSite): SymbolSite | undefined {
     return findCandidates(site)[0];
 }
 export class SymbolIndex {
+    /** Lazily populated lookup of tokens to their corresponding symbols. */
+    private sitesByToken?: Map<Token, SymbolSite>;
     readonly root = scope();
     readonly declarations: SymbolSite[] = [];
     readonly imports: { filename: string; use: boolean }[] = [];
@@ -212,7 +217,7 @@ export class SymbolIndex {
                 owner &&
                 node.role === AssignmentNodeRole.ARGUMENT_ASSIGNMENT
             ) {
-                this.labels.push({ ...site, owner });
+                this.labels.push({ ...site, owner, isLabel: true });
             } else if (
                 isLocal ||
                 node.role !== AssignmentNodeRole.ARGUMENT_ASSIGNMENT
@@ -224,7 +229,7 @@ export class SymbolIndex {
                     initializer: key('variable', site.name),
                 };
             } else {
-                this.labels.push(site);
+                this.labels.push({ ...site, isLabel: true });
             }
         } else if (
             node instanceof BlockStmt ||
@@ -249,9 +254,84 @@ export class SymbolIndex {
             }
         }
     }
+
+    /** Determines whether a collection contains a unique declaration. */
+    private resolveCandidates(
+        candidates: readonly SymbolSite[]
+    ): SymbolResolution {
+        if (candidates.length > 1) {
+            return { status: 'ambiguous' };
+        }
+
+        const declaration = candidates[0];
+
+        if (!declaration) {
+            return { status: 'unresolved' };
+        }
+
+        return {
+            status: 'resolved',
+            declaration,
+        };
+    }
+
+    /** Resolves a named argument to its owner's parameter declaration. */
+    private resolveArgument(site: SymbolSite): SymbolResolution {
+        if (!site.owner) {
+            return { status: 'unresolved' };
+        }
+
+        const owner = this.resolveCandidates(findCandidates(site.owner));
+
+        if (owner.status !== 'resolved') {
+            return owner;
+        }
+
+        const parameters = this.definitions('parameter', site.name).filter(
+            (parameter) =>
+                parameter.kind === 'parameter' &&
+                parameter.owner === owner.declaration
+        );
+
+        return this.resolveCandidates(parameters);
+    }
+
+    /** Returns the symbol associated with a lexical token. */
+    siteForToken(token: Token): SymbolSite | undefined {
+        if (!this.sitesByToken) {
+            const sites = new Map<Token, SymbolSite>();
+
+            for (const site of this.declarations) {
+                sites.set(site.token, site);
+            }
+
+            for (const references of this.references.values()) {
+                for (const site of references) {
+                    sites.set(site.token, site);
+                }
+            }
+
+            for (const site of this.labels) {
+                sites.set(site.token, site);
+            }
+
+            this.sitesByToken = sites;
+        }
+
+        return this.sitesByToken.get(token);
+    }
+
+    /** Resolves a symbol site to its declaration. */
+    resolveDeclaration(site: SymbolSite): SymbolResolution {
+        return site.isLabel
+            ? this.resolveArgument(site)
+            : this.resolveCandidates(findCandidates(site));
+    }
+
+    /** Determines whether a symbol lacks a unique declaration. */
     /** Determines whether a symbol lacks a unique declaration. */
     isAmbiguous(site: SymbolSite): boolean {
-        return findCandidates(site).length !== 1;
+        return this.resolveDeclaration(site).status !== 'resolved';
     }
     sites(kind: SymbolKind, name: string) {
         return this.references.get(key(kind, name)) ?? [];
