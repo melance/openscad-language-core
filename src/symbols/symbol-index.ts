@@ -31,6 +31,7 @@ export interface SymbolSite {
     scope: Scope;
     owner?: SymbolSite;
     isLabel?: boolean;
+    declarationNode?: ModuleDeclarationStmt | FunctionDeclarationStmt;
 }
 interface Scope {
     parent?: Scope;
@@ -161,6 +162,7 @@ export class SymbolIndex {
                 name: node.name,
                 scope: current,
                 token: node.tokens.name,
+                declarationNode: node,
             };
             this.declare(owner);
             current = scope(current);
