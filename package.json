@@ -22,7 +22,8 @@
         "test": "vitest run",
         "test:watch": "vitest",
         "format": "prettier --write .",
-        "clean": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\""
+        "clean": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\"",
+        "check": "pnpm build && pnpm lint && pnpm test"
     },
     "keywords": [
         "openscad",
