@@ -16,6 +16,15 @@ function createIndex(source: string): SymbolIndex {
     return symbols(result.ast);
 }
 
+function createIncompleteIndex(source: string): SymbolIndex {
+    const result = parseSource('test.scad', source);
+
+    expect(result.errors.length).toBeGreaterThan(0);
+    assert.isDefined(result.ast);
+
+    return symbols(result.ast);
+}
+
 describe('SymbolIndex', () => {
     describe('Module declarations', () => {
         it('indexes a module declaration', () => {
@@ -896,6 +905,465 @@ describe('SymbolIndex', () => {
             expect(resolveSite(increment)).toBe(inner);
             expect(resolveSite(body)).toBe(inner);
             expect(resolveSite(outside)).toBe(outer);
+        });
+    });
+
+    describe('Anonymous functions', () => {
+        it('indexes anonymous function parameters', () => {
+            const index = createIndex(`
+            twice = function(x) x * 2;
+        `);
+
+            const [definition] = index.definitions('parameter', 'x');
+            const [reference] = index.sites('variable', 'x');
+
+            assert.isDefined(definition);
+            assert.isDefined(reference);
+
+            expect(definition.kind).toBe('parameter');
+            expect(resolveSite(reference)).toBe(definition);
+        });
+
+        it('resolves calls to variables containing functions', () => {
+            const index = createIndex(`
+            twice = function(x) x * 2;
+
+            result = twice(5);
+        `);
+
+            const [definition] = index.definitions('variable', 'twice');
+            const [reference] = index.sites('function', 'twice');
+
+            assert.isDefined(definition);
+            assert.isDefined(reference);
+
+            expect(definition.kind).toBe('variable');
+            expect(resolveSite(reference)).toBe(definition);
+        });
+
+        it('allows parameters to shadow enclosing variables', () => {
+            const index = createIndex(`
+            x = 10;
+
+            twice = function(x) x * 2;
+
+            after = x;
+        `);
+
+            const [outer, parameter] = index.definitions('variable', 'x');
+            const [inside, outside] = index.sites('variable', 'x');
+
+            assert.isDefined(outer);
+            assert.isDefined(parameter);
+            assert.isDefined(inside);
+            assert.isDefined(outside);
+
+            expect(resolveSite(inside)).toBe(parameter);
+            expect(resolveSite(outside)).toBe(outer);
+        });
+
+        it('captures variables from the enclosing scope', () => {
+            const index = createIndex(`
+            factor = 2;
+
+            scale = function(x) x * factor;
+        `);
+
+            const [definition] = index.definitions('variable', 'factor');
+            const [reference] = index.sites('variable', 'factor');
+
+            assert.isDefined(definition);
+            assert.isDefined(reference);
+
+            expect(resolveSite(reference)).toBe(definition);
+        });
+
+        it('isolates parameters between anonymous functions', () => {
+            const index = createIndex(`
+            f = function(x) x;
+            g = function(x) x + 1;
+        `);
+
+            const [first, second] = index.definitions('parameter', 'x');
+            const [firstReference, secondReference] = index.sites(
+                'variable',
+                'x'
+            );
+
+            assert.isDefined(first);
+            assert.isDefined(second);
+            assert.isDefined(firstReference);
+            assert.isDefined(secondReference);
+
+            expect(resolveSite(firstReference)).toBe(first);
+            expect(resolveSite(secondReference)).toBe(second);
+        });
+
+        it('prevents parameters from escaping anonymous functions', () => {
+            const index = createIndex(`
+            f = function(x) x;
+
+            after = x;
+        `);
+
+            const [, outside] = index.sites('variable', 'x');
+
+            assert.isDefined(outside);
+
+            expect(resolveSite(outside)).toBeUndefined();
+        });
+    });
+
+    describe('Include and use identification', () => {
+        it('identifies an include statement', () => {
+            const index = createIndex(`
+            include <BOSL2/std.scad>
+        `);
+
+            expect(index.imports).toEqual([
+                {
+                    filename: 'BOSL2/std.scad',
+                    use: false,
+                },
+            ]);
+        });
+
+        it('identifies a use statement', () => {
+            const index = createIndex(`
+            use <../Libraries/dungeonHelpers.scad>
+        `);
+
+            expect(index.imports).toEqual([
+                {
+                    filename: '../Libraries/dungeonHelpers.scad',
+                    use: true,
+                },
+            ]);
+        });
+
+        it('preserves import declaration order', () => {
+            const index = createIndex(`
+            include <BOSL2/std.scad>
+            use <Libraries/helpers.scad>
+            include <config.scad>
+        `);
+
+            expect(index.imports).toEqual([
+                { filename: 'BOSL2/std.scad', use: false },
+                { filename: 'Libraries/helpers.scad', use: true },
+                { filename: 'config.scad', use: false },
+            ]);
+        });
+
+        it('preserves duplicate imports', () => {
+            const index = createIndex(`
+            include <helpers.scad>
+            include <helpers.scad>
+        `);
+
+            expect(index.imports).toHaveLength(2);
+        });
+
+        it('preserves paths containing spaces', () => {
+            const index = createIndex(`
+            include <My Libraries/Wall Tools.scad>
+        `);
+
+            expect(index.imports).toEqual([
+                {
+                    filename: 'My Libraries/Wall Tools.scad',
+                    use: false,
+                },
+            ]);
+        });
+
+        it('ignores imports within comments and strings', () => {
+            const index = createIndex(`
+            // include <first.scad>
+            /* use <second.scad> */
+
+            echo("include <third.scad>");
+        `);
+
+            expect(index.imports).toHaveLength(0);
+        });
+
+        it('returns an empty collection when no imports exist', () => {
+            const index = createIndex(`
+            module Wall() {
+                cube(10);
+            }
+        `);
+
+            expect(index.imports).toHaveLength(0);
+        });
+    });
+
+    describe('Incomplete source handling', () => {
+        it('marks valid source as complete', () => {
+            const index = createIndex(`
+            module Wall() {}
+        `);
+
+            expect(index.incomplete).toBe(false);
+        });
+
+        it('marks incomplete source as incomplete', () => {
+            const index = createIncompleteIndex(`
+            function f(x) =
+        `);
+
+            expect(index.incomplete).toBe(true);
+        });
+
+        it('preserves an unterminated module declaration', () => {
+            const index = createIncompleteIndex(`
+            module Wall() {
+        `);
+
+            expect(index.incomplete).toBe(true);
+            expect(index.definitions('module', 'Wall')).toHaveLength(1);
+        });
+
+        it('preserves declarations preceding a syntax error', () => {
+            const index = createIncompleteIndex(`
+            module Wall() {}
+
+            cube(
+        `);
+
+            expect(index.incomplete).toBe(true);
+            expect(index.definitions('module', 'Wall')).toHaveLength(1);
+        });
+
+        it('preserves declarations following a syntax error', () => {
+            const index = createIncompleteIndex(`
+            height = ;
+
+            module Wall() {}
+        `);
+
+            expect(index.incomplete).toBe(true);
+            expect(index.definitions('module', 'Wall')).toHaveLength(1);
+        });
+
+        it('resolves references across a recoverable syntax error', () => {
+            const index = createIncompleteIndex(`
+            module Wall() {}
+
+            height = ;
+
+            Wall();
+        `);
+
+            const [definition] = index.definitions('module', 'Wall');
+            const [reference] = index.sites('module', 'Wall');
+
+            assert.isDefined(definition);
+            assert.isDefined(reference);
+
+            expect(index.incomplete).toBe(true);
+            expect(resolveSite(reference)).toBe(definition);
+        });
+
+        it('preserves references preceding incomplete code', () => {
+            const index = createIncompleteIndex(`
+            module Wall() {}
+
+            Wall();
+
+            cube(
+        `);
+
+            const [definition] = index.definitions('module', 'Wall');
+            const [reference] = index.sites('module', 'Wall');
+
+            assert.isDefined(definition);
+            assert.isDefined(reference);
+
+            expect(resolveSite(reference)).toBe(definition);
+        });
+    });
+
+    describe('Symbol index caching', () => {
+        it('reuses the index for the same AST', () => {
+            const result = parseSource('test.scad', 'module Wall() {}');
+
+            assert.isDefined(result.ast);
+
+            const first = symbols(result.ast);
+            const second = symbols(result.ast);
+
+            expect(first).toBe(second);
+        });
+
+        it('creates separate indexes for different ASTs', () => {
+            const first = createIndex('module Wall() {}');
+            const second = createIndex('module Floor() {}');
+
+            expect(first).not.toBe(second);
+        });
+
+        it('creates separate indexes for identical source parsed twice', () => {
+            const source = 'module Wall() {}';
+
+            const first = createIndex(source);
+            const second = createIndex(source);
+
+            expect(first).not.toBe(second);
+        });
+
+        it('isolates declarations between indexes', () => {
+            const first = createIndex('module Wall() {}');
+            const second = createIndex('module Floor() {}');
+
+            expect(first.definitions('module', 'Wall')).toHaveLength(1);
+            expect(first.definitions('module', 'Floor')).toHaveLength(0);
+
+            expect(second.definitions('module', 'Wall')).toHaveLength(0);
+            expect(second.definitions('module', 'Floor')).toHaveLength(1);
+        });
+    });
+
+    describe('Ambiguous declarations', () => {
+        it('identifies a unique declaration as unambiguous', () => {
+            const index = createIndex('module Wall() {}');
+
+            const [definition] = index.definitions('module', 'Wall');
+
+            assert.isDefined(definition);
+
+            expect(index.isAmbiguous(definition)).toBe(false);
+        });
+
+        it('identifies duplicate module declarations', () => {
+            const index = createIndex(`
+            module Wall() {}
+            module Wall() {}
+        `);
+
+            const definitions = index.definitions('module', 'Wall');
+
+            expect(definitions).toHaveLength(2);
+
+            for (const definition of definitions) {
+                expect(index.isAmbiguous(definition)).toBe(true);
+            }
+        });
+
+        it('identifies duplicate function declarations', () => {
+            const index = createIndex(`
+            function width() = 10;
+            function width() = 20;
+        `);
+
+            const definitions = index.definitions('function', 'width');
+
+            expect(definitions).toHaveLength(2);
+
+            for (const definition of definitions) {
+                expect(index.isAmbiguous(definition)).toBe(true);
+            }
+        });
+
+        it('allows identical names in different scopes', () => {
+            const index = createIndex(`
+            module Wall() {}
+
+            module Room() {
+                module Wall() {}
+            }
+        `);
+
+            const definitions = index.definitions('module', 'Wall');
+
+            expect(definitions).toHaveLength(2);
+
+            for (const definition of definitions) {
+                expect(index.isAmbiguous(definition)).toBe(false);
+            }
+        });
+
+        it('allows modules and functions to share names', () => {
+            const index = createIndex(`
+            module part() {}
+            function part() = 1;
+        `);
+
+            expect(index.declarations).toHaveLength(2);
+
+            for (const declaration of index.declarations) {
+                expect(index.isAmbiguous(declaration)).toBe(false);
+            }
+        });
+
+        it('resolves ambiguity against an enclosing scope', () => {
+            const index = createIndex(`
+        module Wall() {}
+
+        module Room() {
+            Wall();
+        }
+    `);
+
+            const [reference] = index.sites('module', 'Wall');
+
+            assert.isDefined(reference);
+
+            expect(index.isAmbiguous(reference)).toBe(false);
+        });
+
+        it('detects ambiguous declarations in an enclosing scope', () => {
+            const index = createIndex(`
+        module Wall() {}
+        module Wall() {}
+
+        module Room() {
+            Wall();
+        }
+    `);
+
+            const [reference] = index.sites('module', 'Wall');
+
+            assert.isDefined(reference);
+
+            expect(index.isAmbiguous(reference)).toBe(true);
+        });
+
+        it('allows a local declaration to shadow ambiguous declarations', () => {
+            const index = createIndex(`
+        module Wall() {}
+        module Wall() {}
+
+        module Room() {
+            module Wall() {}
+
+            Wall();
+        }
+    `);
+
+            const [reference] = index.sites('module', 'Wall');
+
+            assert.isDefined(reference);
+
+            expect(index.isAmbiguous(reference)).toBe(false);
+        });
+
+        it('detects ambiguous declarations referenced by an initializer', () => {
+            const index = createIndex(`
+        x = 1;
+        x = 2;
+
+        module Room() {
+            x = x + 1;
+        }
+    `);
+
+            const [reference] = index.sites('variable', 'x');
+
+            assert.isDefined(reference);
+
+            expect(index.isAmbiguous(reference)).toBe(true);
         });
     });
 });

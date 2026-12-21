@@ -46,20 +46,27 @@ function add(map: Map<string, SymbolSite[]>, site: SymbolSite) {
     list.push(site);
     map.set(id, list);
 }
-export function resolveSite(site: SymbolSite): SymbolSite | undefined {
+function findCandidates(site: SymbolSite): readonly SymbolSite[] {
+    const id = key(site.kind, site.name);
+
     for (
         let current: Scope | undefined = site.scope;
         current;
         current = current.parent
     ) {
-        const id = key(site.kind, site.name);
-        const matches =
-            current.initializer === id
-                ? undefined
-                : current.definitions.get(id);
-        if (matches) return matches[0];
+        if (current.initializer === id) continue;
+
+        const matches = current.definitions.get(id);
+
+        if (matches) return matches;
     }
-    return undefined;
+
+    return [];
+}
+
+/** Resolves a symbol reference to its declaration. */
+export function resolveSite(site: SymbolSite): SymbolSite | undefined {
+    return findCandidates(site)[0];
 }
 export class SymbolIndex {
     readonly root = scope();
@@ -242,9 +249,9 @@ export class SymbolIndex {
             }
         }
     }
+    /** Determines whether a symbol lacks a unique declaration. */
     isAmbiguous(site: SymbolSite): boolean {
-        const matches = site.scope.definitions.get(key(site.kind, site.name));
-        return matches?.length !== 1;
+        return findCandidates(site).length !== 1;
     }
     sites(kind: SymbolKind, name: string) {
         return this.references.get(key(kind, name)) ?? [];
