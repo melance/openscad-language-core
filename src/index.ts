@@ -1,4 +1,7 @@
+export { formatDocumentation } from './documentation/format-documentation.js';
 export { getLeadingComments } from './documentation/get-leading-comments.js';
+export { getHoverInfo } from './hover/get-hover-info.js';
+export type { HoverInfo } from './hover/hover-info.js';
 export type { ParseResult } from './parser/parse-result.js';
 export { parseSource } from './parser/parse-source.js';
 export { toSourcePosition, toSourceRange } from './parser/source-converter.js';
