@@ -21,6 +21,7 @@ import {
     UseStmt,
 } from 'openscad-parser';
 
+import type { ImportSite } from '../dependencies/import-site.js';
 import type { SymbolResolution } from './symbol-resolution.js';
 import type { SymbolScope } from './symbol-scope.js';
 
@@ -84,7 +85,7 @@ export class SymbolIndex {
     private sitesByToken?: Map<Token, SymbolSite>;
     readonly root = scope();
     readonly declarations: SymbolSite[] = [];
-    readonly imports: { filename: string; use: boolean }[] = [];
+    readonly imports: ImportSite[] = [];
     readonly references = new Map<string, SymbolSite[]>();
     readonly bindings = new Map<string, SymbolSite[]>();
     readonly labels: SymbolSite[] = [];
@@ -151,11 +152,19 @@ export class SymbolIndex {
         }
         if (node instanceof ErrorNode) this.incomplete = true;
         if (node instanceof IncludeStmt || node instanceof UseStmt) {
+            const isUse = node instanceof UseStmt;
+
             this.imports.push({
                 filename: node.filename,
-                use: node instanceof UseStmt,
+                kind: isUse ? 'use' : 'include',
+                keyword: isUse
+                    ? node.tokens.useKeyword
+                    : node.tokens.includeKeyword,
+                token: node.tokens.filename,
             });
+
             if (current !== this.root) this.incomplete = true;
+
             return;
         }
         if (

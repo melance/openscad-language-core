@@ -325,3 +325,66 @@ describe('getHoverInfo', () => {
         });
     });
 });
+
+describe('BOSL2 paired declaration documentation', () => {
+    it('assigns module documentation past the function stub without moving the declaration', () => {
+        const source = [
+            '// Module: stroke()',
+            '// Synopsis: Draws a line.',
+            'function stroke(path, width=1) = no_function("stroke");',
+            '',
+            'module stroke(path, width=1) {}',
+            'stroke([]);',
+            'x = stroke([]);',
+        ].join('\r\n');
+        const module = hoverAt(source, source.indexOf('stroke([]);'));
+        expect(module.documentation).toContain('Draws a line.');
+        expect(module.signature?.text).toContain('module stroke');
+        expect(module.declarationRange.start.offset).toBe(
+            source.indexOf('stroke(path', source.indexOf('module stroke'))
+        );
+        expect(
+            hoverAt(source, source.lastIndexOf('stroke')).documentation
+        ).toBeUndefined();
+    });
+
+    it('supports an explicitly shared block and preserves each signature', () => {
+        const source =
+            '// Function&Module: pair()\n\nmodule pair() { echo(1); }\nfunction pair(x) = x;';
+        const module = hoverAt(source, source.indexOf('pair() {'));
+        const function_ = hoverAt(source, source.lastIndexOf('pair'));
+        expect(module.documentation).toContain('pair()');
+        expect(function_.documentation).toBe(module.documentation);
+        expect(function_.signature?.text).toBe('function pair(x)');
+    });
+
+    it('passes function documentation over an adjacent module stub', () => {
+        const source =
+            '// Function: point()\nmodule point() {}\nfunction point() = 1;';
+        expect(
+            hoverAt(source, source.lastIndexOf('point')).documentation
+        ).toContain('point()');
+        expect(
+            hoverAt(source, source.indexOf('point() {')).documentation
+        ).toBeUndefined();
+    });
+
+    it.each([
+        '// Ordinary comment',
+        '// Module: other()',
+        '// Function: stroke()',
+    ])('does not share %s with a module', (heading) => {
+        const source = heading + '\nfunction stroke() = 1;\nmodule stroke() {}';
+        expect(
+            hoverAt(source, source.lastIndexOf('stroke')).documentation
+        ).toBeUndefined();
+    });
+
+    it('does not cross unrelated statements', () => {
+        const source =
+            '// Module: stroke()\nfunction stroke() = 1;\nx=2;\nmodule stroke() {}';
+        expect(
+            hoverAt(source, source.lastIndexOf('stroke')).documentation
+        ).toBeUndefined();
+    });
+});

@@ -1,5 +1,17 @@
+import { formatBosl2Documentation } from './format-bosl2-documentation.js';
+
+export interface DocumentationOptions {
+    /** Contents of the library's .openscad_docsgen_rc file. */
+    configuration?: string;
+    /** Return an editor location for a known target, without the surrounding braces. */
+    reference?: (name: string) => string | undefined;
+}
+
 /** Normalize extracted comments while preserving Markdown indentation. */
-export function formatDocumentation(raw: string): string {
+export function formatDocumentation(
+    raw: string,
+    options: DocumentationOptions = {}
+): string {
     const comments = raw
         .replaceAll(/\r\n?/g, '\n')
         .matchAll(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g);
@@ -17,7 +29,8 @@ export function formatDocumentation(raw: string): string {
     const start = lines.findIndex((line) => line.trim());
     const end = lines.findLastIndex((line) => line.trim());
 
-    return lines.slice(start, end + 1).join('\n');
+    const content = lines.slice(start, end + 1);
+    return formatBosl2Documentation(content, options) ?? content.join('\n');
 }
 
 /** Remove block comment delimiters and common indentation. */

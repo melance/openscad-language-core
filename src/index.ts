@@ -1,4 +1,19 @@
-export { formatDocumentation } from './documentation/format-documentation.js';
+export type { DocumentReader } from './dependencies/document-reader.js';
+export { getLibraryPaths } from './dependencies/get-library-paths.js';
+export { importAt } from './dependencies/import-at.js';
+export type { ImportedDocument } from './dependencies/import-document.js';
+export type { ImportSite } from './dependencies/import-site.js';
+export type { LibraryPathOptions } from './dependencies/library-path-options.js';
+export { parseLibraryInfo } from './dependencies/parse-library-info.js';
+export { parseLibraryPaths } from './dependencies/parse-library-paths.js';
+export {
+    type FileExists,
+    resolveImport,
+} from './dependencies/resolve-import.js';
+export {
+    type DocumentationOptions,
+    formatDocumentation,
+} from './documentation/format-documentation.js';
 export { getLeadingComments } from './documentation/get-leading-comments.js';
 export { getHoverInfo } from './hover/get-hover-info.js';
 export type { HoverInfo } from './hover/hover-info.js';

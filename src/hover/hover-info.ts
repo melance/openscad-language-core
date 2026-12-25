@@ -29,6 +29,9 @@ export interface HoverInfo {
     /** Formatted Markdown documentation, when available. */
     readonly documentation?: string;
 
+    /** Original comments for clients providing library-specific documentation options. */
+    readonly rawDocumentation?: string;
+
     /** Original variable assignment or parameter default expression. */
     readonly assignment?: string;
 }

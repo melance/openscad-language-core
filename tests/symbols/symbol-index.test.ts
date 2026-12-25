@@ -1020,10 +1020,10 @@ describe('SymbolIndex', () => {
             include <BOSL2/std.scad>
         `);
 
-            expect(index.imports).toEqual([
+            expect(index.imports).toMatchObject([
                 {
                     filename: 'BOSL2/std.scad',
-                    use: false,
+                    kind: 'include',
                 },
             ]);
         });
@@ -1033,10 +1033,10 @@ describe('SymbolIndex', () => {
             use <../Libraries/dungeonHelpers.scad>
         `);
 
-            expect(index.imports).toEqual([
+            expect(index.imports).toMatchObject([
                 {
                     filename: '../Libraries/dungeonHelpers.scad',
-                    use: true,
+                    kind: 'use',
                 },
             ]);
         });
@@ -1048,10 +1048,10 @@ describe('SymbolIndex', () => {
             include <config.scad>
         `);
 
-            expect(index.imports).toEqual([
-                { filename: 'BOSL2/std.scad', use: false },
-                { filename: 'Libraries/helpers.scad', use: true },
-                { filename: 'config.scad', use: false },
+            expect(index.imports).toMatchObject([
+                { filename: 'BOSL2/std.scad', kind: 'include' },
+                { filename: 'Libraries/helpers.scad', kind: 'use' },
+                { filename: 'config.scad', kind: 'include' },
             ]);
         });
 
@@ -1069,10 +1069,10 @@ describe('SymbolIndex', () => {
             include <My Libraries/Wall Tools.scad>
         `);
 
-            expect(index.imports).toEqual([
+            expect(index.imports).toMatchObject([
                 {
                     filename: 'My Libraries/Wall Tools.scad',
-                    use: false,
+                    kind: 'include',
                 },
             ]);
         });
@@ -1096,6 +1096,60 @@ describe('SymbolIndex', () => {
         `);
 
             expect(index.imports).toHaveLength(0);
+        });
+
+        it('preserves the include keyword token', () => {
+            const index = createIndex('include <BOSL2/std.scad>');
+
+            const [site] = index.imports;
+
+            assert.isDefined(site);
+
+            expect(site.keyword.lexeme).toBe('include');
+        });
+
+        it('preserves the use keyword token', () => {
+            const index = createIndex('use <helpers.scad>');
+
+            const [site] = index.imports;
+
+            assert.isDefined(site);
+
+            expect(site.keyword.lexeme).toBe('use');
+        });
+
+        it('preserves filename delimiters in the original token', () => {
+            const index = createIndex('include <BOSL2/std.scad>');
+
+            const [site] = index.imports;
+
+            assert.isDefined(site);
+
+            expect(site.filename).toBe('BOSL2/std.scad');
+            expect(site.token.lexeme).toBe('<BOSL2/std.scad>');
+        });
+
+        it('preserves the source range of an import path', () => {
+            const index = createIndex('include <BOSL2/std.scad>');
+
+            const [site] = index.imports;
+
+            assert.isDefined(site);
+
+            expect(site.token.span.start.char).toBe(8);
+            expect(site.token.span.end.char).toBe(24);
+        });
+
+        it('preserves import positions following comments', () => {
+            const index = createIndex('// note\r\n  use <abc.scad>');
+
+            const [site] = index.imports;
+
+            assert.isDefined(site);
+
+            expect(site.keyword.span.start.char).toBe(11);
+            expect(site.token.span.start.char).toBe(15);
+            expect(site.token.span.end.char).toBe(25);
         });
     });
 

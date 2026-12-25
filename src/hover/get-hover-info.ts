@@ -48,5 +48,6 @@ export function getHoverInfo(
         signature,
         assignment: getAssignment(declaration),
         documentation,
+        rawDocumentation: comments,
     };
 }
