@@ -1,3 +1,4 @@
+import type { CustomizerParameter } from '../customizer.js';
 import type { SymbolKind } from '../symbols/symbol-index.js';
 import type { SymbolScope } from '../symbols/symbol-scope.js';
 import type { SymbolSignature } from '../symbols/symbol-signature.js';
@@ -34,4 +35,5 @@ export interface HoverInfo {
 
     /** Original variable assignment or parameter default expression. */
     readonly assignment?: string;
+    readonly customizer?: CustomizerParameter;
 }

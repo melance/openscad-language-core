@@ -388,3 +388,34 @@ describe('BOSL2 paired declaration documentation', () => {
         ).toBeUndefined();
     });
 });
+
+describe('Variable documentation', () => {
+    it('shows the leading comment at the assignment and references', () => {
+        const source =
+            '// Number of squares x,y\r\nBoard_Size=[7,7];\r\necho(Board_Size);';
+        for (const offset of [
+            source.indexOf('Board_Size'),
+            source.lastIndexOf('Board_Size'),
+        ]) {
+            const hover = hoverAt(source, offset);
+            expect(hover.documentation).toBe('Number of squares x,y');
+            expect(hover.assignment).toBe('Board_Size=[7,7];');
+        }
+    });
+    it('uses comments from the nearest declaration', () => {
+        const source =
+            '// Outer\nx=1;\nmodule m(){\n    /* Inner */\n    x=2;\n    echo(x);\n}';
+        expect(hoverAt(source, source.lastIndexOf('x')).documentation).toBe(
+            'Inner'
+        );
+    });
+    it.each(['// Detached\n\n', 'a=1; // Previous\n', '// #region Settings\n'])(
+        'ignores unrelated comments in %s',
+        (prefix) => {
+            const source = prefix + 'width=5;';
+            expect(
+                hoverAt(source, source.indexOf('width')).documentation
+            ).toBeUndefined();
+        }
+    );
+});

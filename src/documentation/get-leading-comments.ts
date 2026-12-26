@@ -12,6 +12,8 @@ const callableHeader =
 
 /** Match a named BOSL2 block to its declaration, including paired implementations. */
 export function getLeadingComments(site: SymbolSite): string | undefined {
+    if (site.kind === 'variable' && site.assignmentNode)
+        return precedingComments(site);
     const node = site.declarationNode;
     if (!node) return undefined;
 
@@ -62,9 +64,7 @@ function isMatchingHeader(header: RegExpExecArray, site: SymbolSite): boolean {
 function precedingComments(site: SymbolSite): string | undefined {
     const node = site.declarationNode;
 
-    if (!node) return undefined;
-
-    const keyword = getDeclarationKeyword(node);
+    const keyword = node ? getDeclarationKeyword(node) : site.token;
 
     const { file } = keyword.span.start;
 
@@ -96,6 +96,14 @@ function precedingComments(site: SymbolSite): string | undefined {
         ) {
             break;
         }
+
+        // A Customizer group label is separate from the variable description.
+        if (
+            site.kind === 'variable' &&
+            item instanceof MultiLineComment &&
+            /^\s*\[[^\]\r\n]+\]\s*$/.test(item.contents)
+        )
+            break;
 
         // Region markers delimit documentation.
         if (

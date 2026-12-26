@@ -91,13 +91,19 @@ function row(cells: string[]) {
 function renderTables(
     lines: string[],
     tables: string[][],
-    options: DocumentationOptions
+    options: DocumentationOptions,
+    isArguments: boolean
 ): string {
     const groups: string[][] = [[]];
     for (const line of lines) {
         if (line.trim() === '---') groups.push([]);
         else if (line.trim()) groups.at(-1)!.push(line);
     }
+    // Keep both argument groups in one Markdown table so their columns share widths.
+    const isShared =
+        isArguments &&
+        tables.every((columns) => columns.length === tables[0]?.length);
+    let isStarted = false;
     return groups
         .map((group, index) => {
             if (group.length === 0) return '';
@@ -120,14 +126,24 @@ function renderTables(
                 });
                 return row(values);
             });
+            const headings = columns.map((column) => {
+                const label = column.replace(/^\^/, '');
+                return isArguments ? label.replaceAll(' ', '&nbsp;') : label;
+            });
+            if (isShared && isStarted)
+                return [
+                    row(headings.map((label) => '**' + label + '**')),
+                    ...rows,
+                ].join('\n');
+            isStarted = true;
             return [
-                row(columns.map((column) => column.replace(/^\^/, ''))),
-                row(columns.map(() => '---')),
+                row(headings),
+                row(columns.map(() => (isArguments ? ':---' : '---'))),
                 ...rows,
             ].join('\n');
         })
         .filter(Boolean)
-        .join('\n\n');
+        .join(isShared ? '\n' : '\n\n');
 }
 
 function renderSection(
@@ -153,7 +169,12 @@ function renderSection(
         const fence = text.includes('```') ? '~~~' : '```';
         content = [fence + 'scad', text, fence].join('\n');
     } else if (header?.tables) {
-        content = renderTables(lines, header.tables, options);
+        content = renderTables(
+            lines,
+            header.tables,
+            options,
+            name === 'Arguments'
+        );
     } else if (['BulletList', 'NumList'].includes(type)) {
         const prefix = type === 'NumList' ? '1. ' : '- ';
         content = lines

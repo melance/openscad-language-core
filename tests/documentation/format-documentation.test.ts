@@ -91,7 +91,7 @@ describe('formatDocumentation', () => {
 });
 
 describe('BOSL2 documentation', () => {
-    it('separates positional and named arguments without a Setext heading', () => {
+    it('aligns positional and named arguments in one left-aligned table', () => {
         const result = formatDocumentation(
             [
                 '// Function&Module: xcopies()',
@@ -102,10 +102,15 @@ describe('BOSL2 documentation', () => {
                 '//   l, sp = Placement.',
             ].join('\r\n')
         );
-        expect(result).toContain('| By position | What it does |');
+        expect(result).toContain(
+            '| By&nbsp;position | What&nbsp;it&nbsp;does |'
+        );
         expect(result).toContain('| `spacing` | Distance between copies. |');
         expect(result).toContain('| `n` | Count. |');
-        expect(result).toContain('| By name | What it does |');
+        expect(result.split('| :--- | :--- |')).toHaveLength(2);
+        expect(result).toContain(
+            '| `n` | Count. |\n| **By&nbsp;name** | **What&nbsp;it&nbsp;does** |\n| `l`, `sp` | Placement. |'
+        );
         expect(result).toContain('| `l`, `sp` | Placement. |');
         expect(result).not.toMatch(/^---$/m);
     });
@@ -203,7 +208,7 @@ describe('DocsGen configuration', () => {
             '// Module: m()\n// Arguments:\n//   ---\n//   a = A',
             { configuration: 'DefineHeader(Table): Arguments' }
         );
-        expect(result).toContain('| By name |');
-        expect(result).not.toContain('By position');
+        expect(result).toContain('| By&nbsp;name |');
+        expect(result).not.toContain('By&nbsp;position');
     });
 });

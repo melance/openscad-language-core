@@ -1,3 +1,7 @@
+export {
+    type CustomizerParameter,
+    customizerParameters,
+} from './customizer.js';
 export type { DocumentReader } from './dependencies/document-reader.js';
 export { getLibraryPaths } from './dependencies/get-library-paths.js';
 export { importAt } from './dependencies/import-at.js';
